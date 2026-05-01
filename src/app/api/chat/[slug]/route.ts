@@ -8,7 +8,7 @@ import { getAgentBySlug, canUserChatWithAgent, type UserAgentAccessTier } from "
 import { loadAgentSystemPrompt } from "@/lib/agents/load-prompt";
 import { canSendMessage, calcCostUsd } from "@/lib/rate-limit";
 import { buildUserContextBlock } from "@/lib/context";
-import { getActiveWorkspaceId } from "@/lib/workspace";
+import { getActiveWorkspace } from "@/lib/workspace";
 import { selectModel, getMaxTokensForModel } from "@/lib/agents/model-router";
 
 export const runtime = "nodejs";
@@ -17,6 +17,7 @@ export const dynamic = "force-dynamic";
 const ChatSchema = z.object({
   conversationId: z.string().nullish(),
   message: z.string().min(1).max(8000),
+  forceHaiku: z.boolean().optional(),
 });
 
 const MAX_HISTORY_MESSAGES = 30;
@@ -79,7 +80,9 @@ export async function POST(
   const parsed = ChatSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
 
-  const selectedModel = selectModel(agent.slug, parsed.data.message, userTier);
+  const selectedModel = parsed.data.forceHaiku
+    ? "claude-3-5-haiku-20241022"
+    : selectModel(agent.slug, parsed.data.message, userTier);
   const maxTokens = getMaxTokensForModel(selectedModel);
 
   const { allowed, usage } = await canSendMessage(user.id, user.isPro, user.isBuilder, selectedModel);
@@ -99,7 +102,8 @@ export async function POST(
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return NextResponse.json({ error: "Server missing ANTHROPIC_API_KEY." }, { status: 500 });
 
-  const activeWorkspaceId = getActiveWorkspaceId();
+  const activeWorkspace = await getActiveWorkspace(user.id);
+  const activeWorkspaceId = activeWorkspace?.id ?? null;
 
   let conversation = parsed.data.conversationId
     ? await prisma.conversation.findFirst({
@@ -127,11 +131,13 @@ export async function POST(
     },
   });
 
-  const history = await prisma.message.findMany({
-    where: { conversationId: conversation.id },
-    orderBy: { createdAt: "asc" },
-    take: MAX_HISTORY_MESSAGES,
-  });
+  const history = (
+    await prisma.message.findMany({
+      where: { conversationId: conversation.id },
+      orderBy: { createdAt: "desc" },
+      take: MAX_HISTORY_MESSAGES,
+    })
+  ).reverse();
 
   const [basePrompt, contextBlock] = await Promise.all([
     loadAgentSystemPrompt(agent),

@@ -2,7 +2,7 @@ import { prisma } from "./db";
 
 // ─── Anthropic pricing (per million tokens, April 2026) ──────────────────────
 export const MODEL_COSTS: Record<string, { inputPPM: number; outputPPM: number }> = {
-  "claude-haiku-3-5":  { inputPPM: 0.80,  outputPPM: 4.00  },
+  "claude-3-5-haiku-20241022": { inputPPM: 0.80,  outputPPM: 4.00  },
   "claude-sonnet-4-6": { inputPPM: 3.00,  outputPPM: 15.00 },
   "claude-opus-4-7":   { inputPPM: 15.00, outputPPM: 75.00 },
 };

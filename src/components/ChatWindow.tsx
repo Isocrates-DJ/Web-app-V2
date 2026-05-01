@@ -48,6 +48,10 @@ export function ChatWindow({
   const [input, setInput] = useState(initialInput);
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cavemanMode, setCavemanMode] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem("eleviq_caveman") === "1";
+  });
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -74,7 +78,7 @@ export function ChatWindow({
       const res = await fetch(`/api/chat/${agentSlug}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, conversationId }),
+        body: JSON.stringify({ message: text, conversationId, forceHaiku: cavemanMode }),
       });
 
       if (!res.ok) {
@@ -307,6 +311,21 @@ export function ChatWindow({
               {usage.used} / {usage.limit} · {tr.chat.messagesThisMonth}
             </span>
             <span aria-hidden className="h-px flex-1 bg-white/10" />
+            <button
+              type="button"
+              onClick={() =>
+                setCavemanMode((prev) => {
+                  const next = !prev;
+                  localStorage.setItem("eleviq_caveman", next ? "1" : "0");
+                  return next;
+                })
+              }
+              title={cavemanMode ? "Caveman mode ON — using Haiku (fast & cheap). Click to disable." : "Caveman mode OFF — click to force Haiku and save tokens."}
+              className={`flex items-center gap-1 transition ${cavemanMode ? "text-accent" : "text-ink-600 hover:text-ink-400"}`}
+            >
+              <span aria-hidden>🪨</span>
+              <span>{cavemanMode ? "HAIKU ON" : "HAIKU OFF"}</span>
+            </button>
             <span>{isPro ? tr.chat.pro : tr.chat.free}</span>
           </div>
         </div>
