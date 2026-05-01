@@ -15,7 +15,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const ChatSchema = z.object({
-  conversationId: z.string().optional(),
+  conversationId: z.string().nullish(),
   message: z.string().min(1).max(8000),
 });
 
