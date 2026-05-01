@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/Users/Julian Peters/.claude/**)",
+      "Bash(npm --version)",
+      "Bash(node .agents/skills/impeccable/scripts/cleanup-deprecated.mjs)",
+      "Bash(npx tsc *)"
+    ]
+  }
+}

@@ -1,0 +1,216 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   String   @id @default(cuid())
+  email                String   @unique
+  name                 String?
+  passwordHash         String
+  isPro                Boolean  @default(false)
+  isBuilder            Boolean  @default(false)
+  onboardedAt          DateTime?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  messages             Message[]
+  conversations        Conversation[]
+  businessProfile      BusinessProfile?
+  decisions            Decision[]
+  businessDocuments    BusinessDocument[]
+  roadmaps             Roadmap[]
+  workspaceProjects    WorkspaceProject[]
+  workspaces           Workspace[]
+}
+
+model Workspace {
+  id                String   @id @default(cuid())
+  userId            String
+  name              String
+  description       String?
+  // Per-workspace business profile (overrides user BusinessProfile when set)
+  businessName      String?
+  oneLiner          String?
+  whatYouSell       String?
+  idealClient       String?
+  stage             String?
+  monthlyRevenue    String?
+  positioning       String?
+  topChallenges     String?
+  goals90Days       String?
+  additionalContext String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversations     Conversation[]
+  decisions         Decision[]
+
+  @@index([userId, createdAt])
+}
+
+model Roadmap {
+  id          String         @id @default(cuid())
+  userId      String
+  projectId   String?
+  title       String
+  description String?
+  autoRun     Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project     WorkspaceProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  steps       RoadmapStep[]
+
+  @@index([userId, createdAt])
+  @@index([projectId])
+}
+
+model RoadmapStep {
+  id            String    @id @default(cuid())
+  roadmapId     String
+  order         Int
+  title         String
+  agentSlug     String?
+  modelOverride String?
+  prompt        String?
+  benefit       String?
+  buildCommand  String?
+  testCommand   String?
+  targetPath    String?
+  writePolicy   String?   @default("restricted")
+  status        String    @default("pending")
+  agentOutput   String?
+  completedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  roadmap      Roadmap   @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+
+  @@index([roadmapId, order])
+}
+
+model WorkspaceProject {
+  id               String    @id @default(cuid())
+  userId           String
+  name             String
+  repoUrl          String
+  repoProvider     String    @default("github")
+  branch           String    @default("main")
+  executionMode    String    @default("remote")
+  runtime          String?
+  buildCommand     String?
+  testCommand      String?
+  installCommand   String?
+  workingDirectory String?
+  targetPath       String?
+  writePolicy      String    @default("restricted")
+  githubRepoId     String?
+  githubInstallId  String?
+  lastRunStatus    String?
+  lastRunAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roadmaps         Roadmap[]
+
+  @@index([userId, createdAt])
+  @@index([userId, repoProvider])
+}
+
+model BusinessProfile {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  businessName      String?
+  oneLiner          String?
+  whatYouSell       String?
+  idealClient       String?
+  stage             String?
+  monthlyRevenue    String?
+  positioning       String?
+  topChallenges     String?
+  goals90Days       String?
+  additionalContext String?
+  updatedAt         DateTime @updatedAt
+  createdAt         DateTime @default(now())
+
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model BusinessDocument {
+  id            String   @id @default(cuid())
+  userId        String
+  filename      String
+  fileType      String
+  extractedText String
+  sizeBytes     Int
+  createdAt     DateTime @default(now())
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Decision {
+  id             String     @id @default(cuid())
+  userId         String
+  workspaceId    String?
+  agentSlug      String
+  conversationId String?
+  title          String
+  summary        String
+  status         String     @default("active")
+  reviewAt       DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace      Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([userId, status])
+  @@index([userId, workspaceId])
+}
+
+model Conversation {
+  id          String     @id @default(cuid())
+  userId      String
+  workspaceId String?
+  agentSlug   String
+  title       String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  messages    Message[]
+
+  @@index([userId, agentSlug])
+  @@index([userId, workspaceId])
+}
+
+model Message {
+  id              String   @id @default(cuid())
+  conversationId  String
+  userId          String
+  role            String
+  content         String
+  inputTokens     Int      @default(0)
+  outputTokens    Int      @default(0)
+  costUsd         Float    @default(0)
+  createdAt       DateTime @default(now())
+
+  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, role, createdAt])
+  @@index([conversationId, createdAt])
+}
