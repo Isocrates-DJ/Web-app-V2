@@ -5,8 +5,21 @@ import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { LogoMark } from "@/components/Logo";
 import { useLocale } from "./LocaleProvider";
+import {
+  MODEL_OPTIONS,
+  MODEL_LABELS,
+  ALL_MODELS,
+  type ModelName,
+  type UserTier,
+} from "@/lib/agents/model-router";
 
 type Message = { role: "user" | "assistant"; content: string };
+
+type AttachedImage = {
+  data: string;
+  mediaType: "image/jpeg" | "image/png" | "image/gif" | "image/webp";
+  preview: string;
+};
 
 type Playbook = {
   slug: string;
@@ -25,6 +38,7 @@ type Props = {
   initialMessages: Message[];
   initialInput?: string;
   isPro: boolean;
+  isBuilder?: boolean;
   usage: { used: number; limit: number };
   playbook?: Playbook;
 };
@@ -38,20 +52,32 @@ export function ChatWindow({
   initialMessages,
   initialInput = "",
   isPro,
-  usage,
+  isBuilder = false,
   playbook: _playbook,
+  usage,
 }: Props) {
   const router = useRouter();
   const { tr } = useLocale();
+
+  const userTier: UserTier = isBuilder ? "builder" : isPro ? "pro" : "free";
+  const allowedModels = MODEL_OPTIONS[userTier];
+
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [conversationId, setConversationId] = useState<string | null>(initialConversationId);
   const [input, setInput] = useState(initialInput);
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [cavemanMode, setCavemanMode] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    return localStorage.getItem("eleviq_caveman") === "1";
+
+  // null = "Auto" (smart routing), a ModelName = explicit override
+  const [modelOverride, setModelOverride] = useState<ModelName | null>(() => {
+    if (typeof window === "undefined") return null;
+    const stored = localStorage.getItem("eleviq_model_override") as ModelName | null;
+    if (stored && allowedModels.includes(stored)) return stored;
+    return null;
   });
+
+  const [attachedImages, setAttachedImages] = useState<AttachedImage[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -65,6 +91,48 @@ export function ChatWindow({
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
+  // Clean up object URLs on unmount
+  useEffect(() => {
+    return () => {
+      attachedImages.forEach((img) => URL.revokeObjectURL(img.preview));
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function pickModel(m: ModelName | null) {
+    setModelOverride(m);
+    if (m) {
+      localStorage.setItem("eleviq_model_override", m);
+    } else {
+      localStorage.removeItem("eleviq_model_override");
+    }
+  }
+
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    const remaining = 4 - attachedImages.length;
+    const toProcess = files.slice(0, remaining);
+
+    for (const file of toProcess) {
+      const mediaType = file.type as AttachedImage["mediaType"];
+      if (!["image/jpeg", "image/png", "image/gif", "image/webp"].includes(mediaType)) continue;
+      if (file.size > 5 * 1024 * 1024) continue;
+
+      const data = await readFileAsBase64(file);
+      const preview = URL.createObjectURL(file);
+      setAttachedImages((prev) => [...prev, { data, mediaType, preview }]);
+    }
+
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
+  function removeImage(index: number) {
+    setAttachedImages((prev) => {
+      URL.revokeObjectURL(prev[index].preview);
+      return prev.filter((_, i) => i !== index);
+    });
+  }
+
   async function sendMessage(text: string) {
     if (!text.trim() || isStreaming) return;
     setError(null);
@@ -74,11 +142,19 @@ export function ChatWindow({
     setMessages((prev) => [...prev, userMsg, { role: "assistant", content: "" }]);
     setInput("");
 
+    const imagesToSend = attachedImages.map(({ data, mediaType }) => ({ data, mediaType }));
+    setAttachedImages([]);
+
     try {
       const res = await fetch(`/api/chat/${agentSlug}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, conversationId, forceHaiku: cavemanMode }),
+        body: JSON.stringify({
+          message: text,
+          conversationId,
+          ...(modelOverride ? { modelOverride } : {}),
+          ...(imagesToSend.length > 0 ? { images: imagesToSend } : {}),
+        }),
       });
 
       if (!res.ok) {
@@ -182,7 +258,6 @@ export function ChatWindow({
 
       {showPreview ? (
         <div className="flex-1 grid grid-cols-2 gap-px overflow-hidden bg-white/5">
-          {/* Chat pane */}
           <div ref={scrollRef} className="flex flex-col overflow-y-auto bg-ink-950 px-4 py-6 md:px-10">
             <div className="mx-auto max-w-full w-full">
               <div className="space-y-6">
@@ -204,7 +279,6 @@ export function ChatWindow({
               </div>
             </div>
           </div>
-          {/* Preview pane */}
           <div className="flex flex-col bg-ink-900 px-6 py-6 overflow-y-auto">
             <div className="mb-4">
               <div className="text-[0.65rem] font-medium uppercase tracking-[0.18em] text-ink-400">
@@ -284,6 +358,78 @@ export function ChatWindow({
             </div>
           )}
 
+          {/* Model picker */}
+          <div className="mb-2 flex items-center gap-1.5">
+            <span className="text-[0.6rem] font-medium uppercase tracking-[0.18em] text-ink-600 mr-1">
+              Model
+            </span>
+            {/* Auto option */}
+            <button
+              type="button"
+              onClick={() => pickModel(null)}
+              className={`px-2.5 py-1 text-[0.6rem] font-semibold uppercase tracking-[0.14em] border transition ${
+                modelOverride === null
+                  ? "border-accent/60 bg-accent/10 text-accent"
+                  : "border-white/10 text-ink-500 hover:border-white/20 hover:text-ink-300"
+              }`}
+            >
+              Auto
+            </button>
+            {/* Per-model options */}
+            {ALL_MODELS.map((m) => {
+              const unlocked = allowedModels.includes(m);
+              const active = modelOverride === m;
+              const label = MODEL_LABELS[m];
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  disabled={!unlocked}
+                  onClick={() => unlocked && pickModel(m)}
+                  title={unlocked ? label.desc : `Requires ${m === "claude-opus-4-7" ? "Builder" : "Pro"} plan`}
+                  className={`px-2.5 py-1 text-[0.6rem] font-semibold uppercase tracking-[0.14em] border transition ${
+                    active
+                      ? "border-accent/60 bg-accent/10 text-accent"
+                      : unlocked
+                      ? "border-white/10 text-ink-500 hover:border-white/20 hover:text-ink-300"
+                      : "border-white/5 text-ink-700 cursor-not-allowed"
+                  }`}
+                >
+                  {label.short}
+                  {!unlocked && (
+                    <span className="ml-1 text-[0.55rem] text-ink-700">
+                      {m === "claude-opus-4-7" ? "Builder" : "Pro"}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Image previews */}
+          {attachedImages.length > 0 && (
+            <div className="mb-2 flex gap-2 flex-wrap">
+              {attachedImages.map((img, i) => (
+                <div key={i} className="relative group">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={img.preview}
+                    alt={`attachment ${i + 1}`}
+                    className="h-16 w-16 object-cover border border-white/10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeImage(i)}
+                    className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center bg-ink-900 border border-white/20 text-[0.6rem] text-ink-300 hover:text-state-error-fg transition opacity-0 group-hover:opacity-100"
+                    aria-label="Remove image"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
           <form onSubmit={onSubmit} className="relative">
             <textarea
               ref={textareaRef}
@@ -295,8 +441,28 @@ export function ChatWindow({
               placeholder={
                 quotaExhausted ? tr.chat.quotaPlaceholder : tr.chat.placeholder(agentName)
               }
-              className="w-full resize-none border border-white/10 bg-ink-900 px-4 py-3 pr-20 text-ink-50 outline-none transition focus:border-accent/60 focus:ring-1 focus:ring-accent/30 disabled:opacity-60"
+              className="w-full resize-none border border-white/10 bg-ink-900 px-4 py-3 pr-24 text-ink-50 outline-none transition focus:border-accent/60 focus:ring-1 focus:ring-accent/30 disabled:opacity-60"
             />
+
+            {/* Image attach button */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/gif,image/webp"
+              multiple
+              className="hidden"
+              onChange={handleFileChange}
+            />
+            <button
+              type="button"
+              disabled={isStreaming || quotaExhausted || attachedImages.length >= 4}
+              onClick={() => fileInputRef.current?.click()}
+              title="Attach images (max 4, 5 MB each)"
+              className="absolute bottom-2.5 right-14 p-1.5 text-ink-500 transition hover:text-ink-300 disabled:opacity-30 disabled:cursor-not-allowed"
+            >
+              <ImageIcon />
+            </button>
+
             <button
               type="submit"
               disabled={!input.trim() || isStreaming || quotaExhausted}
@@ -311,28 +477,39 @@ export function ChatWindow({
               {usage.used} / {usage.limit} · {tr.chat.messagesThisMonth}
             </span>
             <span aria-hidden className="h-px flex-1 bg-white/10" />
-            <button
-              type="button"
-              onClick={() =>
-                setCavemanMode((prev) => {
-                  const next = !prev;
-                  localStorage.setItem("eleviq_caveman", next ? "1" : "0");
-                  return next;
-                })
-              }
-              title={cavemanMode ? "Caveman mode ON — using Haiku (fast & cheap). Click to disable." : "Caveman mode OFF — click to force Haiku and save tokens."}
-              className={`flex items-center gap-1 transition ${cavemanMode ? "text-accent" : "text-ink-600 hover:text-ink-400"}`}
-            >
-              <span aria-hidden>🪨</span>
-              <span>{cavemanMode ? "HAIKU ON" : "HAIKU OFF"}</span>
-            </button>
-            <span>{isPro ? tr.chat.pro : tr.chat.free}</span>
+            <span>{isBuilder ? "Builder" : isPro ? tr.chat.pro : tr.chat.free}</span>
           </div>
         </div>
       </div>
     </div>
   );
 }
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      resolve(result.split(",")[1]);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function ImageIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
+      <rect x="1.5" y="2.5" width="13" height="11" rx="1" stroke="currentColor" strokeWidth="1.2" />
+      <circle cx="5.5" cy="6" r="1.2" fill="currentColor" />
+      <path d="M1.5 11l3.5-3.5 2.5 2.5 2-2 4.5 4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// ─── Sub-components ───────────────────────────────────────────────────────────
 
 function EmptyState({
   agentName,

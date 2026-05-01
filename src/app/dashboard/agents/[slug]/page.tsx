@@ -151,6 +151,7 @@ export default async function AgentChatPage({ params, searchParams }: PageProps)
           }
           initialInput={!initialConversation ? (searchParams.starter ?? "") : ""}
           isPro={user.isPro}
+          isBuilder={user.isBuilder}
           usage={{ used: usage.used, limit: usage.limit }}
           playbook={activePlaybook}
         />

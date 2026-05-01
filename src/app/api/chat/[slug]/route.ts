@@ -9,30 +9,25 @@ import { loadAgentSystemPrompt } from "@/lib/agents/load-prompt";
 import { canSendMessage, calcCostUsd } from "@/lib/rate-limit";
 import { buildUserContextBlock } from "@/lib/context";
 import { getActiveWorkspace } from "@/lib/workspace";
-import { selectModel, getMaxTokensForModel } from "@/lib/agents/model-router";
+import { selectModel, getMaxTokensForModel, MODEL_OPTIONS, type ModelName } from "@/lib/agents/model-router";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const ImageSchema = z.object({
+  data: z.string(),
+  mediaType: z.enum(["image/jpeg", "image/png", "image/gif", "image/webp"]),
+});
+
 const ChatSchema = z.object({
   conversationId: z.string().nullish(),
   message: z.string().min(1).max(8000),
-  forceHaiku: z.boolean().optional(),
+  modelOverride: z.string().optional(),
+  images: z.array(ImageSchema).max(4).optional(),
 });
 
 const MAX_HISTORY_MESSAGES = 30;
 
-/**
- * Build the system prompt as a two-block array for Anthropic prompt caching.
- *
- * Block 1 — base agent prompt (static per agent slug):
- *   Marked cache_control so Anthropic caches it across all requests for this agent.
- *   Cache TTL is 5 minutes (ephemeral). Saves ~85% on these tokens after the first call.
- *
- * Block 2 — user context (profile, decisions, documents):
- *   Also cached per user+agent combination. Changes when profile or documents are updated,
- *   but is stable within a conversation session.
- */
 function buildCachedSystemBlocks(
   basePrompt: string,
   contextBlock: string | null,
@@ -80,9 +75,14 @@ export async function POST(
   const parsed = ChatSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
 
-  const selectedModel = parsed.data.forceHaiku
-    ? "claude-3-5-haiku-20241022"
-    : selectModel(agent.slug, parsed.data.message, userTier);
+  // Use modelOverride only if it's in the user's allowed list for their tier
+  const allowedModels = MODEL_OPTIONS[userTier];
+  const override = parsed.data.modelOverride;
+  const selectedModel: ModelName =
+    override && allowedModels.includes(override as ModelName)
+      ? (override as ModelName)
+      : selectModel(agent.slug, parsed.data.message, userTier);
+
   const maxTokens = getMaxTokensForModel(selectedModel);
 
   const { allowed, usage } = await canSendMessage(user.id, user.isPro, user.isBuilder, selectedModel);
@@ -122,6 +122,8 @@ export async function POST(
     });
   }
 
+  // Save user message as text (images are not persisted — too large for SQLite and
+  // not needed for re-display; the AI gets them injected on the current turn only)
   await prisma.message.create({
     data: {
       conversationId: conversation.id,
@@ -148,10 +150,26 @@ export async function POST(
 
   const anthropic = new Anthropic({ apiKey });
 
-  const apiMessages: MessageParam[] = history.map((m) => ({
-    role: m.role as "user" | "assistant",
-    content: m.content,
-  }));
+  const incomingImages = parsed.data.images ?? [];
+
+  // Build messages: inject images into the last user turn if any were attached
+  const apiMessages: MessageParam[] = history.map((m, i) => {
+    const isCurrentUserTurn = i === history.length - 1 && m.role === "user";
+    if (isCurrentUserTurn && incomingImages.length > 0) {
+      return {
+        role: "user",
+        content: [
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          ...incomingImages.map((img) => ({
+            type: "image" as const,
+            source: { type: "base64" as const, media_type: img.mediaType, data: img.data },
+          })),
+          { type: "text" as const, text: m.content },
+        ],
+      };
+    }
+    return { role: m.role as "user" | "assistant", content: m.content };
+  });
 
   const encoder = new TextEncoder();
   const convId = conversation.id;
@@ -182,7 +200,6 @@ export async function POST(
           }
         }
 
-        // Capture final usage from the stream (real token counts from Anthropic)
         const finalMessage = await response.finalMessage();
         const inputTokens = finalMessage.usage?.input_tokens ?? 0;
         const outputTokens = finalMessage.usage?.output_tokens ?? 0;

@@ -6,7 +6,25 @@
 
 export type UserTier = "free" | "pro" | "builder";
 
-type ModelName = "claude-3-5-haiku-20241022" | "claude-sonnet-4-6" | "claude-opus-4-7";
+export type ModelName = "claude-3-5-haiku-20241022" | "claude-sonnet-4-6" | "claude-opus-4-7";
+
+export const ALL_MODELS: ModelName[] = [
+  "claude-3-5-haiku-20241022",
+  "claude-sonnet-4-6",
+  "claude-opus-4-7",
+];
+
+export const MODEL_OPTIONS: Record<UserTier, ModelName[]> = {
+  free:    ["claude-3-5-haiku-20241022"],
+  pro:     ["claude-3-5-haiku-20241022", "claude-sonnet-4-6"],
+  builder: ["claude-3-5-haiku-20241022", "claude-sonnet-4-6", "claude-opus-4-7"],
+};
+
+export const MODEL_LABELS: Record<ModelName, { short: string; desc: string }> = {
+  "claude-3-5-haiku-20241022": { short: "Haiku",  desc: "Fast & cheap"    },
+  "claude-sonnet-4-6":         { short: "Sonnet", desc: "Balanced"        },
+  "claude-opus-4-7":           { short: "Opus",   desc: "Most powerful"   },
+};
 
 const STRATEGY_KEYWORDS = /\b(strateg|plan|analys|compar|decid|priorit|vision|roadmap|budget|forecast|financi|profit|pricing|posit|target|goal|risk|opportunity)\b/i;
 const COMPLEX_KEYWORDS =
