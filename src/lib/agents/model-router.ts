@@ -6,22 +6,22 @@
 
 export type UserTier = "free" | "pro" | "builder";
 
-export type ModelName = "claude-3-5-haiku-20241022" | "claude-sonnet-4-6" | "claude-opus-4-7";
+export type ModelName = "claude-haiku-4-5-20251001" | "claude-sonnet-4-6" | "claude-opus-4-7";
 
 export const ALL_MODELS: ModelName[] = [
-  "claude-3-5-haiku-20241022",
+  "claude-haiku-4-5-20251001",
   "claude-sonnet-4-6",
   "claude-opus-4-7",
 ];
 
 export const MODEL_OPTIONS: Record<UserTier, ModelName[]> = {
-  free:    ["claude-3-5-haiku-20241022"],
-  pro:     ["claude-3-5-haiku-20241022", "claude-sonnet-4-6"],
-  builder: ["claude-3-5-haiku-20241022", "claude-sonnet-4-6", "claude-opus-4-7"],
+  free:    ["claude-haiku-4-5-20251001"],
+  pro:     ["claude-haiku-4-5-20251001", "claude-sonnet-4-6"],
+  builder: ["claude-haiku-4-5-20251001", "claude-sonnet-4-6", "claude-opus-4-7"],
 };
 
 export const MODEL_LABELS: Record<ModelName, { short: string; desc: string }> = {
-  "claude-3-5-haiku-20241022": { short: "Haiku",  desc: "Fast & cheap"    },
+  "claude-haiku-4-5-20251001": { short: "Haiku",  desc: "Fast & cheap"    },
   "claude-sonnet-4-6":         { short: "Sonnet", desc: "Balanced"        },
   "claude-opus-4-7":           { short: "Opus",   desc: "Most powerful"   },
 };
@@ -74,7 +74,7 @@ export function selectModel(
   ) {
     // Very short messages: Haiku (short copy, hooks, templates)
     if (wordCount < 40) {
-      return "claude-3-5-haiku-20241022";
+      return "claude-haiku-4-5-20251001";
     }
 
     // Strategy keywords or longer messages: Sonnet
@@ -83,17 +83,17 @@ export function selectModel(
     }
 
     // Medium length with no strategic intent: Haiku
-    return "claude-3-5-haiku-20241022";
+    return "claude-haiku-4-5-20251001";
   }
 
   // Memory/Summarization agents: Haiku (batch, no latency)
   if (agentSlug.includes("memory") || agentSlug.includes("summariz")) {
-    return "claude-3-5-haiku-20241022";
+    return "claude-haiku-4-5-20251001";
   }
 
   // Automation/Flow agents: Haiku (trigger evaluation, simple chaining)
   if (agentSlug.includes("flow") || agentSlug.includes("automation")) {
-    return "claude-3-5-haiku-20241022";
+    return "claude-haiku-4-5-20251001";
   }
 
   // Default for unknown agents: Sonnet (safe choice)
@@ -106,7 +106,7 @@ export function selectModel(
  */
 export function getMaxTokensForModel(model: ModelName): number {
   switch (model) {
-    case "claude-3-5-haiku-20241022":
+    case "claude-haiku-4-5-20251001":
       return 800; // Haiku: concise outputs
     case "claude-sonnet-4-6":
       return 1200; // Sonnet: balanced depth
