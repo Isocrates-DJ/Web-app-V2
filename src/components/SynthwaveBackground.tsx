@@ -340,38 +340,46 @@ export function SynthwaveBackground() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // Respect prefers-reduced-motion
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (mq.matches) return;
-
     let raf      = 0;
     let lastT    = 0;
     let nextBeam = 0;
     const beams: Beam[] = [];
 
+    // Even with reduced motion we still draw the static scene
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
     function resize() {
-      canvas!.width  = window.innerWidth;
-      canvas!.height = window.innerHeight;
-      _buildings = makeBuildings(canvas!.width, canvas!.height);
+      // Use devicePixelRatio for sharpness
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas!.width  = window.innerWidth  * dpr;
+      canvas!.height = window.innerHeight * dpr;
+      canvas!.style.width  = window.innerWidth  + "px";
+      canvas!.style.height = window.innerHeight + "px";
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      _buildings = makeBuildings(window.innerWidth, window.innerHeight);
+    }
+
+    function drawStatic(t: number) {
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      ctx!.clearRect(0, 0, W, H);
+      drawSky(ctx!, W, H);
+      drawStars(ctx!, W, H, t);
+      drawGrid(ctx!, W, H, t);
+      drawBuildings(ctx!, W, H, t);
     }
 
     function frame(t: number) {
       const dt = Math.min((t - lastT) / 1000, 0.05);
       lastT    = t;
-      const W  = canvas!.width;
-      const H  = canvas!.height;
+      const W  = window.innerWidth;
+      const H  = window.innerHeight;
 
-      ctx!.clearRect(0, 0, W, H);
-
-      drawSky(ctx!, W, H);
-      drawStars(ctx!, W, H, t);
-      drawGrid(ctx!, W, H, t);
-      drawBuildings(ctx!, W, H, t);
+      drawStatic(t);
       drawBeams(ctx!, beams, dt);
 
-      // Spawn beams
       if (t >= nextBeam && _buildings.length > 0) {
-        const burst = Math.random() < 0.22 ? 2 : 1;  // occasional double-fire
+        const burst = Math.random() < 0.22 ? 2 : 1;
         for (let i = 0; i < burst; i++) beams.push(spawnBeam(_buildings, H));
         nextBeam = t + 350 + Math.random() * 700;
       }
@@ -381,7 +389,13 @@ export function SynthwaveBackground() {
 
     resize();
     window.addEventListener("resize", resize);
-    raf = requestAnimationFrame(frame);
+
+    if (reduceMotion) {
+      // Static scene only — no rAF loop
+      drawStatic(0);
+    } else {
+      raf = requestAnimationFrame(frame);
+    }
 
     return () => {
       cancelAnimationFrame(raf);
@@ -395,16 +409,16 @@ export function SynthwaveBackground() {
         ref={canvasRef}
         aria-hidden
         className="fixed inset-0 pointer-events-none select-none"
-        style={{ zIndex: 0, opacity: 0.42 }}
+        style={{ zIndex: 0, opacity: 0.85 }}
       />
-      {/* Vignette: darkens edges so content stays readable */}
+      {/* Vignette: subtle dark edges so content stays readable */}
       <div
         aria-hidden
         className="fixed inset-0 pointer-events-none select-none"
         style={{
           zIndex: 1,
           background:
-            "radial-gradient(ellipse 80% 80% at 50% 50%, transparent 30%, rgba(10,10,11,0.72) 100%)",
+            "radial-gradient(ellipse 95% 95% at 50% 50%, transparent 35%, rgba(10,10,11,0.45) 100%)",
         }}
       />
     </>
