@@ -258,7 +258,7 @@ export function ChatWindow({
 
       {showPreview ? (
         <div className="flex-1 grid grid-cols-2 gap-px overflow-hidden bg-white/5">
-          <div ref={scrollRef} className="flex flex-col overflow-y-auto bg-ink-950 px-4 py-6 md:px-10">
+          <div ref={scrollRef} className="flex flex-col overflow-y-auto bg-ink-950/90 px-4 py-6 md:px-10">
             <div className="mx-auto max-w-full w-full">
               <div className="space-y-6">
                 {messages.map((m, i) => (
@@ -279,7 +279,7 @@ export function ChatWindow({
               </div>
             </div>
           </div>
-          <div className="flex flex-col bg-ink-900 px-6 py-6 overflow-y-auto">
+          <div className="flex flex-col bg-ink-900/90 px-6 py-6 overflow-y-auto">
             <div className="mb-4">
               <div className="text-[0.65rem] font-medium uppercase tracking-[0.18em] text-ink-400">
                 Preview
@@ -545,7 +545,7 @@ function EmptyState({
           <button
             key={s}
             onClick={() => onPick(s)}
-            className="group flex items-start gap-3 bg-ink-950 px-4 py-3 text-sm text-ink-200 transition hover:bg-ink-900/70 hover:text-ink-50"
+            className="group flex items-start gap-3 bg-ink-950/80 backdrop-blur-sm px-4 py-3 text-sm text-ink-200 transition hover:bg-ink-900/70 hover:text-ink-50"
           >
             <span className="text-[0.7rem] font-medium uppercase tracking-[0.18em] text-ink-500 tabular-nums">
               {String(i + 1).padStart(2, "0")}

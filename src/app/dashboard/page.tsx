@@ -119,7 +119,7 @@ export default async function DashboardPage() {
               <Link
                 key={agent.slug}
                 href={`/dashboard/agents/${agent.slug}`}
-                className="group relative block bg-ink-950 p-7 transition hover:bg-ink-900/70"
+                className="group relative block bg-ink-950/80 backdrop-blur-sm p-7 transition hover:bg-ink-900/70"
               >
                 <span
                   aria-hidden
@@ -236,10 +236,10 @@ function StatCard({
 
   if (href) {
     return (
-      <Link href={href} className="group block bg-ink-950 p-6 transition hover:bg-ink-900/70">
+      <Link href={href} className="group block bg-ink-950/80 backdrop-blur-sm p-6 transition hover:bg-ink-900/70">
         {body}
       </Link>
     );
   }
-  return <div className="bg-ink-950 p-6">{body}</div>;
+  return <div className="bg-ink-950/80 backdrop-blur-sm p-6">{body}</div>;
 }
