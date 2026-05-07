@@ -1,9 +1,19 @@
 import { SectionHeader } from "@/components/performance/SectionHeader";
 import { SourceTile } from "@/components/performance/SourceTile";
+import { isAdapterImplemented } from "@/lib/integrations/adapters";
 import { findIntegrationStatus } from "@/lib/integrations/mocks/performance-fixture";
+import { listIntegrations } from "@/lib/integrations/queries";
 import { INTEGRATIONS } from "@/lib/integrations/registry";
 
-export default function ConnectionsPage() {
+export const dynamic = "force-dynamic";
+
+export default async function ConnectionsPage() {
+  // Pull live integrations for the active workspace. If no row exists for a
+  // type yet, fall back to the mock status so the UI still feels populated
+  // for first-time users.
+  const live = await listIntegrations();
+  const liveByType = new Map(live.map((i) => [i.type, i]));
+
   const grouped = {
     website: INTEGRATIONS.filter((i) => i.category === "website"),
     search: INTEGRATIONS.filter((i) => i.category === "search"),
@@ -17,7 +27,7 @@ export default function ConnectionsPage() {
       <SectionHeader
         code="07"
         label="Connections"
-        description="One row per source. Connect, disconnect, and inspect last-sync state. Connect actions go live in Phase 2."
+        description="One row per source. Connect, disconnect, and inspect last-sync state. GA4 is wired up; remaining sources unlock through Phases 3–5."
       />
 
       {(
@@ -36,14 +46,20 @@ export default function ConnectionsPage() {
           </div>
           <div className="grid gap-px bg-white/5 lg:grid-cols-2 xl:grid-cols-3">
             {list.map((meta) => {
-              const s = findIntegrationStatus(meta.type);
+              const liveRow = liveByType.get(meta.type);
+              const mock = findIntegrationStatus(meta.type);
+              const status = liveRow?.status ?? mock.status;
+              const lastSyncedAt = liveRow?.lastSyncedAt ?? (mock.lastSyncedAt ? new Date(mock.lastSyncedAt) : null);
+              const lastSyncError = liveRow?.lastSyncError ?? mock.lastSyncError;
               return (
                 <SourceTile
                   key={meta.type}
                   meta={meta}
-                  status={s.status}
-                  lastSyncedAt={s.lastSyncedAt ? new Date(s.lastSyncedAt) : null}
-                  lastSyncError={s.lastSyncError}
+                  status={status}
+                  lastSyncedAt={lastSyncedAt}
+                  lastSyncError={lastSyncError}
+                  integrationId={liveRow?.id}
+                  adapterImplemented={isAdapterImplemented(meta.type)}
                 />
               );
             })}
