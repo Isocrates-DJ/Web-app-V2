@@ -26,6 +26,7 @@ model User {
   roadmaps             Roadmap[]
   workspaceProjects    WorkspaceProject[]
   workspaces           Workspace[]
+  workspaceMembers     WorkspaceMember[]
 }
 
 model Workspace {
@@ -50,8 +51,120 @@ model Workspace {
   user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   conversations     Conversation[]
   decisions         Decision[]
+  members           WorkspaceMember[]
+  integrations      Integration[]
+  metricSnapshots   MetricSnapshot[]
+  mentions          Mention[]
+  alerts            Alert[]
 
   @@index([userId, createdAt])
+}
+
+// Multi-user membership. Workspace.userId remains the canonical owner so existing
+// owner-scoped queries keep working; collaborators are added through this table.
+model WorkspaceMember {
+  id          String    @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        String    @default("member") // owner | admin | member | viewer
+  invitedAt   DateTime  @default(now())
+  acceptedAt  DateTime?
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+// One row per (workspace, source). Credentials are AES-256-GCM ciphertext blobs;
+// settings is free-form per-source (e.g. GA4 propertyId, Meta pageId).
+model Integration {
+  id                   String    @id @default(cuid())
+  workspaceId          String
+  type                 String    // ga4 | search_console | gbp | meta | linkedin | youtube | x | tiktok | mentions_google_news
+  status               String    @default("disconnected") // connected | disconnected | error | pending
+  credentialsEncrypted String?
+  // JSON-encoded string. Kept as String? for SQLite compatibility; switch to Json
+  // once we flip the provider to postgresql in Phase 2.
+  settings             String?
+  syncIntervalMinutes  Int       @default(360) // 6h
+  lastSyncedAt         DateTime?
+  lastSyncError        String?
+  nextSyncAt           DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  workspace            Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  metrics              MetricSnapshot[]
+  mentions             Mention[]
+
+  @@unique([workspaceId, type])
+  @@index([nextSyncAt])
+}
+
+// Time-series friendly. Always-append; never mutate captured rows.
+// `dimensions` lets one metric carry breakdowns (page path, query, channel) without exploding the column count.
+model MetricSnapshot {
+  id            String   @id @default(cuid())
+  workspaceId   String
+  integrationId String
+  metricKey     String   // sessions | followers | impressions | engagement_rate | review_rating | ...
+  channel       String?  // facebook | instagram | youtube | overall — null when not channel-scoped
+  value         Float
+  unit          String?  // count | percent | rating | currency
+  // JSON-encoded — see Integration.settings note.
+  dimensions    String?  // { country, page, query, mediaId, ... }
+  periodStart   DateTime
+  periodEnd     DateTime
+  capturedAt    DateTime @default(now())
+
+  workspace     Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  integration   Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, metricKey, periodStart])
+  @@index([integrationId, capturedAt])
+}
+
+model Mention {
+  id            String   @id @default(cuid())
+  workspaceId   String
+  integrationId String
+  source        String   // google_news | reddit | brand24 | bing_news
+  externalId    String?  // dedup key from source
+  url           String
+  domain        String?
+  title         String
+  snippet       String?
+  author        String?
+  sentiment     String?  // positive | neutral | negative
+  publishedAt   DateTime
+  capturedAt    DateTime @default(now())
+
+  workspace     Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  integration   Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([integrationId, externalId])
+  @@index([workspaceId, publishedAt])
+}
+
+model Alert {
+  id          String    @id @default(cuid())
+  workspaceId String
+  severity    String    @default("info") // info | warning | critical
+  source      String?   // ga4 | meta | rules-engine | ...
+  title       String
+  body        String
+  metricKey   String?
+  // JSON-encoded — see Integration.settings note.
+  metadata    String?
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, readAt])
 }
 
 model Roadmap {
