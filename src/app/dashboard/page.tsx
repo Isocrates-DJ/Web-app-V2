@@ -78,6 +78,59 @@ export default async function DashboardPage() {
         />
       </div>
 
+      {/* Performance module entry — mirrors the agent-card visual language so it
+          reads as a first-class module rather than another stat. */}
+      <Link
+        href="/dashboard/performance"
+        className="group relative mt-10 block bg-ink-950/80 backdrop-blur-sm p-7 transition hover:bg-ink-900/70"
+      >
+        <span
+          aria-hidden
+          className="pointer-events-none absolute right-5 top-3 select-none text-[5.5rem] font-semibold leading-none tracking-tighter text-white/[0.03] tabular-nums transition group-hover:text-accent/10"
+        >
+          M
+        </span>
+
+        <div className="grid gap-8 md:grid-cols-[1.1fr_1fr] md:items-end">
+          <div>
+            <span className="inline-flex items-center gap-2 text-[0.7rem] font-medium uppercase tracking-[0.22em] text-accent">
+              <span className="h-1.5 w-1.5 bg-accent" />
+              Module · Performance
+            </span>
+            <h2 className="mt-3 text-2xl font-semibold leading-tight tracking-[-0.02em] text-ink-50">
+              Your business, every channel, one read.
+            </h2>
+            <p className="mt-2 max-w-xl text-sm text-ink-300">
+              Site analytics, search, social, brand mentions, and reviews — synced automatically into one dashboard.
+            </p>
+            <div className="mt-5 inline-flex items-center gap-2 text-[0.7rem] font-medium uppercase tracking-[0.18em] text-ink-400 transition group-hover:text-accent">
+              Open dashboard
+              <span aria-hidden className="transition group-hover:translate-x-0.5">→</span>
+            </div>
+          </div>
+
+          <ul className="grid grid-cols-2 gap-px bg-white/5">
+            {(
+              [
+                ["Website", "Sessions, pages, conversions"],
+                ["Search", "Queries, clicks, position"],
+                ["Social", "Followers, reach, engagement"],
+                ["Mentions", "Web mentions + sentiment"],
+                ["Reviews", "Google rating + reviews"],
+                ["Alerts", "Auto-flagged drops & wins"],
+              ] as const
+            ).map(([label, desc]) => (
+              <li key={label} className="bg-ink-950/60 p-3">
+                <div className="text-[0.65rem] uppercase tracking-[0.22em] text-ink-500">
+                  {label}
+                </div>
+                <div className="mt-1 text-xs text-ink-300">{desc}</div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Link>
+
       {/* Profile nudge */}
       {profilePct < 50 && (
         <div className="relative mt-6 flex flex-wrap items-center justify-between gap-4 border border-accent/30 bg-accent/5 p-5">
