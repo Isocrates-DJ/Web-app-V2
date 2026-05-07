@@ -34,6 +34,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
                 <Link href="/dashboard/agent-library" className="hover:text-ink-50 transition">
                   Library
                 </Link>
+                <Link href="/dashboard/performance" className="hover:text-ink-50 transition">
+                  Performance
+                </Link>
                 <Link href="/dashboard/decisions" className="hover:text-ink-50 transition">
                   Decisions
                 </Link>
