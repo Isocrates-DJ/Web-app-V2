@@ -6,6 +6,8 @@ import {
   RECENT_MENTIONS,
 } from "@/lib/integrations/mocks/performance-fixture";
 
+export const dynamic = "force-dynamic";
+
 export default function BrandPage() {
   const total = RECENT_MENTIONS.length;
   const positive = RECENT_MENTIONS.filter((m) => m.sentiment === "positive").length;

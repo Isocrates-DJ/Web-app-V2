@@ -4,6 +4,8 @@ import { TrendSparkline } from "@/components/performance/TrendSparkline";
 import { TrendChart } from "@/components/performance/TrendChart";
 import { CHANNEL_CARDS } from "@/lib/integrations/mocks/performance-fixture";
 
+export const dynamic = "force-dynamic";
+
 // Phase 1 ships the channel cards + a static "compare" trend overlay built from
 // the connected channels. The interactive toggle lands in Phase 4 alongside real data.
 

@@ -6,6 +6,8 @@ import {
   RECENT_REVIEWS,
 } from "@/lib/integrations/mocks/performance-fixture";
 
+export const dynamic = "force-dynamic";
+
 const ratingMetric = HERO_METRICS.find((m) => m.key === "review_rating");
 
 function StarRow({ rating, size = 14 }: { rating: number; size?: number }) {
@@ -90,7 +92,7 @@ export default function ReputationPage() {
       <section>
         <SectionHeader code="05.1" label="Rating trend · last 90 days" />
         <div className="mt-6 bg-ink-950/80 backdrop-blur-sm p-6">
-          <TrendChart data={RATING_TREND} formatValue={(n) => n.toFixed(2)} />
+          <TrendChart data={RATING_TREND} valueDecimals={2} />
         </div>
       </section>
 

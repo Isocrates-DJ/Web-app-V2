@@ -10,8 +10,15 @@ import {
   RECENT_MENTIONS,
   SESSIONS_TREND,
 } from "@/lib/integrations/mocks/performance-fixture";
+import { findIntegration, readDailySeries } from "@/lib/integrations/queries";
 
-export default function OverviewPage() {
+export const dynamic = "force-dynamic";
+
+export default async function OverviewPage() {
+  const ga4 = await findIntegration("ga4");
+  const ga4Connected = ga4?.status === "connected";
+  const liveSessions = ga4Connected ? await readDailySeries("sessions", 60) : null;
+  const sessionsSeries = liveSessions ?? SESSIONS_TREND;
   // Health-score band drives the accent color treatment.
   // 80+ = ok, 60-79 = warn, <60 = critical.
   const scoreState =
@@ -98,9 +105,14 @@ export default function OverviewPage() {
           code="01.1"
           label="Sessions · last 60 days"
           description="Aggregate site sessions across every traffic source."
+          right={
+            <span className="text-[0.65rem] uppercase tracking-[0.22em] text-ink-500">
+              {ga4Connected ? "GA4 · live" : "Mock data"}
+            </span>
+          }
         />
         <div className="mt-6 bg-ink-950/80 backdrop-blur-sm p-6">
-          <TrendChart data={SESSIONS_TREND} />
+          <TrendChart data={sessionsSeries} />
         </div>
       </section>
 

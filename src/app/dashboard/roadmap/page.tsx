@@ -5,11 +5,23 @@ import { RoadmapDashboard } from "@/components/RoadmapDashboard";
 export default async function RoadmapPage() {
   const user = await requireUser();
 
-  const roadmaps = await prisma.roadmap.findMany({
+  const raw = await prisma.roadmap.findMany({
     where: { userId: user.id },
     orderBy: { createdAt: "desc" },
     include: { steps: { orderBy: { order: "asc" } } },
   });
+
+  const roadmaps = raw.map((r) => ({
+    ...r,
+    createdAt: r.createdAt.toISOString(),
+    updatedAt: r.updatedAt.toISOString(),
+    steps: r.steps.map((s) => ({
+      ...s,
+      createdAt: s.createdAt.toISOString(),
+      updatedAt: s.updatedAt.toISOString(),
+      completedAt: s.completedAt?.toISOString() ?? null,
+    })),
+  }));
 
   return (
     <div className="mx-auto max-w-5xl px-6 py-12">

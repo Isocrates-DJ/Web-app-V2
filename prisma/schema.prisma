@@ -8,33 +8,31 @@ datasource db {
 }
 
 model User {
-  id                   String   @id @default(cuid())
-  email                String   @unique
-  name                 String?
-  passwordHash         String
-  isPro                Boolean  @default(false)
-  isBuilder            Boolean  @default(false)
-  onboardedAt          DateTime?
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
-
-  messages             Message[]
-  conversations        Conversation[]
-  businessProfile      BusinessProfile?
-  decisions            Decision[]
-  businessDocuments    BusinessDocument[]
-  roadmaps             Roadmap[]
-  workspaceProjects    WorkspaceProject[]
-  workspaces           Workspace[]
-  workspaceMembers     WorkspaceMember[]
+  id                String             @id @default(cuid())
+  email             String             @unique
+  name              String?
+  passwordHash      String
+  isPro             Boolean            @default(false)
+  isBuilder         Boolean            @default(false)
+  onboardedAt       DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  businessDocuments BusinessDocument[]
+  businessProfile   BusinessProfile?
+  conversations     Conversation[]
+  decisions         Decision[]
+  messages          Message[]
+  roadmaps          Roadmap[]
+  workspaces        Workspace[]
+  workspaceMembers  WorkspaceMember[]
+  workspaceProjects WorkspaceProject[]
 }
 
 model Workspace {
-  id                String   @id @default(cuid())
+  id                String            @id @default(cuid())
   userId            String
   name              String
   description       String?
-  // Per-workspace business profile (overrides user BusinessProfile when set)
   businessName      String?
   oneLiner          String?
   whatYouSell       String?
@@ -45,104 +43,90 @@ model Workspace {
   topChallenges     String?
   goals90Days       String?
   additionalContext String?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-
-  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  alerts            Alert[]
   conversations     Conversation[]
   decisions         Decision[]
-  members           WorkspaceMember[]
   integrations      Integration[]
-  metricSnapshots   MetricSnapshot[]
   mentions          Mention[]
-  alerts            Alert[]
+  metricSnapshots   MetricSnapshot[]
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  members           WorkspaceMember[]
 
   @@index([userId, createdAt])
 }
 
-// Multi-user membership. Workspace.userId remains the canonical owner so existing
-// owner-scoped queries keep working; collaborators are added through this table.
 model WorkspaceMember {
   id          String    @id @default(cuid())
   workspaceId String
   userId      String
-  role        String    @default("member") // owner | admin | member | viewer
+  role        String    @default("member")
   invitedAt   DateTime  @default(now())
   acceptedAt  DateTime?
-
-  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([workspaceId, userId])
   @@index([userId])
 }
 
-// One row per (workspace, source). Credentials are AES-256-GCM ciphertext blobs;
-// settings is free-form per-source (e.g. GA4 propertyId, Meta pageId).
 model Integration {
-  id                   String    @id @default(cuid())
+  id                   String           @id @default(cuid())
   workspaceId          String
-  type                 String    // ga4 | search_console | gbp | meta | linkedin | youtube | x | tiktok | mentions_google_news
-  status               String    @default("disconnected") // connected | disconnected | error | pending
+  type                 String
+  status               String           @default("disconnected")
   credentialsEncrypted String?
-  // JSON-encoded string. Kept as String? for SQLite compatibility; switch to Json
-  // once we flip the provider to postgresql in Phase 2.
   settings             String?
-  syncIntervalMinutes  Int       @default(360) // 6h
+  syncIntervalMinutes  Int              @default(360)
   lastSyncedAt         DateTime?
   lastSyncError        String?
   nextSyncAt           DateTime?
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
-
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
   workspace            Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  metrics              MetricSnapshot[]
   mentions             Mention[]
+  metrics              MetricSnapshot[]
 
   @@unique([workspaceId, type])
   @@index([nextSyncAt])
 }
 
-// Time-series friendly. Always-append; never mutate captured rows.
-// `dimensions` lets one metric carry breakdowns (page path, query, channel) without exploding the column count.
 model MetricSnapshot {
-  id            String   @id @default(cuid())
+  id            String      @id @default(cuid())
   workspaceId   String
   integrationId String
-  metricKey     String   // sessions | followers | impressions | engagement_rate | review_rating | ...
-  channel       String?  // facebook | instagram | youtube | overall — null when not channel-scoped
+  metricKey     String
+  channel       String?
   value         Float
-  unit          String?  // count | percent | rating | currency
-  // JSON-encoded — see Integration.settings note.
-  dimensions    String?  // { country, page, query, mediaId, ... }
+  unit          String?
+  dimensions    String?
   periodStart   DateTime
   periodEnd     DateTime
-  capturedAt    DateTime @default(now())
-
-  workspace     Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  capturedAt    DateTime    @default(now())
   integration   Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  workspace     Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId, metricKey, periodStart])
   @@index([integrationId, capturedAt])
 }
 
 model Mention {
-  id            String   @id @default(cuid())
+  id            String      @id @default(cuid())
   workspaceId   String
   integrationId String
-  source        String   // google_news | reddit | brand24 | bing_news
-  externalId    String?  // dedup key from source
+  source        String
+  externalId    String?
   url           String
   domain        String?
   title         String
   snippet       String?
   author        String?
-  sentiment     String?  // positive | neutral | negative
+  sentiment     String?
   publishedAt   DateTime
-  capturedAt    DateTime @default(now())
-
-  workspace     Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  capturedAt    DateTime    @default(now())
   integration   Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  workspace     Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([integrationId, externalId])
   @@index([workspaceId, publishedAt])
@@ -151,16 +135,14 @@ model Mention {
 model Alert {
   id          String    @id @default(cuid())
   workspaceId String
-  severity    String    @default("info") // info | warning | critical
-  source      String?   // ga4 | meta | rules-engine | ...
+  severity    String    @default("info")
+  source      String?
   title       String
   body        String
   metricKey   String?
-  // JSON-encoded — see Integration.settings note.
   metadata    String?
   readAt      DateTime?
   createdAt   DateTime  @default(now())
-
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId, createdAt])
@@ -168,17 +150,16 @@ model Alert {
 }
 
 model Roadmap {
-  id          String         @id @default(cuid())
+  id          String            @id @default(cuid())
   userId      String
   projectId   String?
   title       String
   description String?
-  autoRun     Boolean        @default(false)
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
-
-  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  project     WorkspaceProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  autoRun     Boolean           @default(false)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  project     WorkspaceProject? @relation(fields: [projectId], references: [id])
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   steps       RoadmapStep[]
 
   @@index([userId, createdAt])
@@ -203,8 +184,7 @@ model RoadmapStep {
   completedAt   DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
-
-  roadmap      Roadmap   @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  roadmap       Roadmap   @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
 
   @@index([roadmapId, order])
 }
@@ -230,9 +210,8 @@ model WorkspaceProject {
   lastRunAt        DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
-
-  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   roadmaps         Roadmap[]
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@index([userId, repoProvider])
@@ -253,7 +232,6 @@ model BusinessProfile {
   additionalContext String?
   updatedAt         DateTime @updatedAt
   createdAt         DateTime @default(now())
-
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
@@ -265,7 +243,6 @@ model BusinessDocument {
   extractedText String
   sizeBytes     Int
   createdAt     DateTime @default(now())
-
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
@@ -283,9 +260,8 @@ model Decision {
   reviewAt       DateTime?
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
-
+  workspace      Workspace? @relation(fields: [workspaceId], references: [id])
   user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  workspace      Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
   @@index([userId, status])
@@ -300,9 +276,8 @@ model Conversation {
   title       String?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
-
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id])
   user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
   messages    Message[]
 
   @@index([userId, agentSlug])
@@ -310,18 +285,17 @@ model Conversation {
 }
 
 model Message {
-  id              String   @id @default(cuid())
-  conversationId  String
-  userId          String
-  role            String
-  content         String
-  inputTokens     Int      @default(0)
-  outputTokens    Int      @default(0)
-  costUsd         Float    @default(0)
-  createdAt       DateTime @default(now())
-
-  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id             String       @id @default(cuid())
+  conversationId String
+  userId         String
+  role           String
+  content        String
+  inputTokens    Int          @default(0)
+  outputTokens   Int          @default(0)
+  costUsd        Float        @default(0)
+  createdAt      DateTime     @default(now())
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@index([userId, role, createdAt])
