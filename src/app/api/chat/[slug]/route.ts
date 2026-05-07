@@ -32,22 +32,15 @@ function buildCachedSystemBlocks(
   basePrompt: string,
   contextBlock: string | null,
 ): Anthropic.Messages.TextBlockParam[] {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const blocks: TextBlockParam[] = [
-    {
-      type: "text",
-      text: basePrompt,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      cache_control: { type: "ephemeral" } as any,
-    },
+    Object.assign({ type: "text" as const, text: basePrompt }, { cache_control: { type: "ephemeral" } }),
   ];
 
   if (contextBlock) {
-    blocks.push({
-      type: "text",
-      text: contextBlock,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      cache_control: { type: "ephemeral" } as any,
-    });
+    blocks.push(
+      Object.assign({ type: "text" as const, text: contextBlock }, { cache_control: { type: "ephemeral" } }),
+    );
   }
 
   return blocks;

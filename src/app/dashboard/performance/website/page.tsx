@@ -8,11 +8,43 @@ import {
   TOP_PAGES,
   TRAFFIC_SOURCES,
 } from "@/lib/integrations/mocks/performance-fixture";
+import { findIntegration, readDailySeries, readDimensionRows } from "@/lib/integrations/queries";
+
+// Live reads when GA4 is connected; mock fixture otherwise. The fallback chain
+// keeps the UI populated for fresh accounts and during partial outages.
+
+export const dynamic = "force-dynamic";
 
 const sessionsMetric = HERO_METRICS.find((m) => m.key === "sessions");
 const conversionsMetric = HERO_METRICS.find((m) => m.key === "conversions");
 
-export default function WebsitePage() {
+export default async function WebsitePage() {
+  const ga4 = await findIntegration("ga4");
+  const ga4Connected = ga4?.status === "connected";
+
+  const liveSessions = ga4Connected ? await readDailySeries("sessions", 60) : null;
+  const sessionsSeries = liveSessions ?? SESSIONS_TREND;
+
+  const livePages = ga4Connected ? await readDimensionRows("pageviews", "pagePath", 5) : null;
+  const topPages =
+    livePages?.map((row) => ({
+      path: row.dimension,
+      sessions: Math.round(row.value),
+      bounceRatePct: 0,
+      avgDurationSec: 0,
+    })) ?? TOP_PAGES;
+
+  const liveChannels = ga4Connected ? await readDimensionRows("sessions", "channelGroup", 5) : null;
+  const trafficSources = liveChannels
+    ? (() => {
+        const total = liveChannels.reduce((s, r) => s + r.value, 0) || 1;
+        return liveChannels.map((r) => ({
+          source: r.dimension,
+          sessions: Math.round(r.value),
+          sharePct: Math.round((r.value / total) * 100),
+        }));
+      })()
+    : TRAFFIC_SOURCES;
   return (
     <div className="space-y-12">
       <SectionHeader
@@ -60,9 +92,17 @@ export default function WebsitePage() {
 
       {/* Sessions trend */}
       <section>
-        <SectionHeader code="02.1" label="Sessions · last 60 days" />
+        <SectionHeader
+          code="02.1"
+          label="Sessions · last 60 days"
+          right={
+            <span className="text-[0.65rem] uppercase tracking-[0.22em] text-ink-500">
+              {ga4Connected ? "GA4 · live" : "Mock data"}
+            </span>
+          }
+        />
         <div className="mt-6 bg-ink-950/80 backdrop-blur-sm p-6">
-          <TrendChart data={SESSIONS_TREND} />
+          <TrendChart data={sessionsSeries} />
         </div>
       </section>
 
@@ -71,7 +111,7 @@ export default function WebsitePage() {
         <section>
           <SectionHeader code="02.2" label="Top pages" />
           <ul className="mt-6 grid gap-px bg-white/5">
-            {TOP_PAGES.map((p) => (
+            {topPages.map((p) => (
               <li
                 key={p.path}
                 className="grid grid-cols-[1fr_auto_auto] items-center gap-6 bg-ink-950/80 p-4 text-sm"
@@ -80,7 +120,9 @@ export default function WebsitePage() {
                 <span className="text-ink-400 tabular-nums">
                   {p.sessions.toLocaleString("en-US")}
                 </span>
-                <span className="text-ink-500 tabular-nums">{p.bounceRatePct}%</span>
+                <span className="text-ink-500 tabular-nums">
+                  {p.bounceRatePct ? `${p.bounceRatePct}%` : "—"}
+                </span>
               </li>
             ))}
           </ul>
@@ -89,7 +131,7 @@ export default function WebsitePage() {
         <section>
           <SectionHeader code="02.3" label="Traffic sources" />
           <ul className="mt-6 grid gap-px bg-white/5">
-            {TRAFFIC_SOURCES.map((s) => (
+            {trafficSources.map((s) => (
               <li key={s.source} className="bg-ink-950/80 p-4 text-sm">
                 <div className="flex items-center justify-between">
                   <span className="text-ink-100">{s.source}</span>

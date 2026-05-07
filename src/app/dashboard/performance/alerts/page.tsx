@@ -2,6 +2,8 @@ import { AlertItem } from "@/components/performance/AlertItem";
 import { SectionHeader } from "@/components/performance/SectionHeader";
 import { ALERTS } from "@/lib/integrations/mocks/performance-fixture";
 
+export const dynamic = "force-dynamic";
+
 export default function AlertsPage() {
   const unread = ALERTS.filter((a) => !a.read);
   const critical = ALERTS.filter((a) => a.severity === "critical").length;

@@ -1,5 +1,8 @@
+import Link from "next/link";
+
 import type { IntegrationMeta } from "@/lib/integrations/registry";
 import type { IntegrationStatus } from "@/lib/integrations/types";
+import { IntegrationActions } from "./IntegrationActions";
 import { LastSynced } from "./LastSynced";
 import { StatusDot } from "./StatusDot";
 
@@ -8,6 +11,10 @@ interface SourceTileProps {
   status: IntegrationStatus;
   lastSyncedAt: Date | null;
   lastSyncError: string | null;
+  // When present, the tile renders Refresh/Disconnect buttons (live integration row).
+  integrationId?: string;
+  // True only for sources whose adapter is implemented (Phase 2 = ga4).
+  adapterImplemented?: boolean;
 }
 
 const STATUS_LABEL: Record<IntegrationStatus, string> = {
@@ -24,7 +31,17 @@ const PHASE_LABEL: Record<IntegrationMeta["phase"], string> = {
   "phase-5": "Available · Phase 5",
 };
 
-export function SourceTile({ meta, status, lastSyncedAt, lastSyncError }: SourceTileProps) {
+export function SourceTile({
+  meta,
+  status,
+  lastSyncedAt,
+  lastSyncError,
+  integrationId,
+  adapterImplemented,
+}: SourceTileProps) {
+  const connected = status === "connected" || status === "error";
+  const canConnect = adapterImplemented && !connected;
+
   return (
     <div className="bg-ink-950/80 backdrop-blur-sm p-6">
       <div className="flex items-center justify-between text-[0.7rem] font-medium uppercase tracking-[0.22em] text-ink-500">
@@ -73,16 +90,26 @@ export function SourceTile({ meta, status, lastSyncedAt, lastSyncError }: Source
 
       <div className="mt-6 flex items-center justify-between gap-3">
         <span className="text-[0.65rem] font-medium uppercase tracking-[0.22em] text-ink-500">
-          {PHASE_LABEL[meta.phase]}
+          {adapterImplemented ? "Live" : PHASE_LABEL[meta.phase]}
         </span>
-        <button
-          type="button"
-          disabled
-          title="Connection flow lands in Phase 2"
-          className="border border-white/10 bg-ink-950/60 px-3 py-1.5 text-[0.7rem] font-medium uppercase tracking-[0.18em] text-ink-500 disabled:cursor-not-allowed"
-        >
-          {status === "connected" ? "Manage" : "Connect"} →
-        </button>
+
+        {connected && integrationId ? (
+          <IntegrationActions integrationId={integrationId} />
+        ) : canConnect ? (
+          <Link
+            href={`/dashboard/performance/connections/${meta.type}`}
+            className="border border-accent/40 bg-accent/10 px-3 py-1.5 text-[0.7rem] font-medium uppercase tracking-[0.18em] text-accent transition hover:bg-accent hover:text-ink-950"
+          >
+            Connect →
+          </Link>
+        ) : (
+          <Link
+            href={`/dashboard/performance/connections/${meta.type}`}
+            className="border border-white/10 bg-ink-950/60 px-3 py-1.5 text-[0.7rem] font-medium uppercase tracking-[0.18em] text-ink-500 transition hover:text-ink-300"
+          >
+            Details →
+          </Link>
+        )}
       </div>
     </div>
   );
