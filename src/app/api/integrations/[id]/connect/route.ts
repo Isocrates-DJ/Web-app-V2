@@ -15,7 +15,7 @@ import type { IntegrationType } from "@/lib/integrations/types";
 import { getActiveWorkspaceId } from "@/lib/workspace";
 import { runSync } from "@/lib/integrations/runner";
 
-export async function POST(req: NextRequest, ctx: { params: { type: string } }) {
+export async function POST(req: NextRequest, ctx: { params: { id: string } }) {
   const user = await requireUser();
   const workspaceId = getActiveWorkspaceId();
   if (!workspaceId) {
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest, ctx: { params: { type: string } }) 
   const ws = await prisma.workspace.findFirst({ where: { id: workspaceId, userId: user.id } });
   if (!ws) return NextResponse.json({ error: "Workspace not found" }, { status: 404 });
 
-  const type = ctx.params.type as IntegrationType;
+  const type = ctx.params.id as IntegrationType;
   const meta = getIntegrationMeta(type);
   const adapter = getAdapter(type);
   if (!meta || !adapter) {

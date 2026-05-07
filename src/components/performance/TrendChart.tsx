@@ -13,8 +13,8 @@ import {
 interface TrendChartProps {
   data: { date: string; value: number }[];
   height?: number;
-  // Optional formatter for y-axis + tooltip values.
-  formatValue?: (n: number) => string;
+  // Decimal places for y-axis + tooltip values (default: locale integer).
+  valueDecimals?: number;
 }
 
 const ACCENT = "#E8A33D"; // tailwind accent.DEFAULT — kept inline so Recharts can read it
@@ -38,7 +38,10 @@ function formatTickDate(iso: string) {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-export function TrendChart({ data, height = 220, formatValue = defaultFormat }: TrendChartProps) {
+export function TrendChart({ data, height = 220, valueDecimals }: TrendChartProps) {
+  const formatValue = valueDecimals !== undefined
+    ? (n: number) => n.toFixed(valueDecimals)
+    : defaultFormat;
   return (
     <div style={{ width: "100%", height }}>
       <ResponsiveContainer width="100%" height="100%">

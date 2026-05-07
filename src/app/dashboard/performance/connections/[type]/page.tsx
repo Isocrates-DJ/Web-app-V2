@@ -10,6 +10,8 @@ import type { IntegrationType } from "@/lib/integrations/types";
 // Dedicated connect page for one integration type. Each adapter that lights up
 // in a future phase gets a form rendered conditionally below.
 
+export const dynamic = "force-dynamic";
+
 export default function ConnectPage({ params }: { params: { type: string } }) {
   const meta = getIntegrationMeta(params.type as IntegrationType);
   if (!meta) notFound();
